@@ -1,2 +1,2 @@
-docker build -t matentzn/vfb-updateprod .
-docker push matentzn/vfb-updateprod
+docker build -t obasktools/pipeline-updateprod .
+docker push obasktools/pipeline-updateprod
