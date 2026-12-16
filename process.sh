@@ -14,15 +14,22 @@ source ${CONF_DIR}/config.env
 SET_INDICES_QUERY=${CONF_DIR}/pdb_set_indices.neo4j
 
 echo "* Preparing command *"
+FAIL_ON_ERROR=${FAIL_ON_ERROR:-false}
+
 RESULT=$(curl -i -X POST ${server}/db/neo4j/tx/commit -u ${user}:${password} -H 'Content-Type: application/json' -d '{"statements": [{"statement": "CREATE INDEX ON :Entity(iri)"}]}')
 echo ${RESULT}
-if [[ ${RESULT} != *"\"errors\":[]"* ]]; then
-    echo "Loading nodes into PDB failed.. "
-    echo ${RESULT}
-    exit 1
-fi
-
-FAIL_ON_ERROR=${FAIL_ON_ERROR:-false}
+# A "case" pattern, because /bin/sh is busybox here and its [[ ]] has no glob matching
+# (the earlier [[ ... != *...* ]] test never detected a failure).
+case "$RESULT" in
+    *'"errors":[]'*) ;;
+    *)
+        echo "WARNING: creating the :Entity(iri) index failed; loading will be slow without it."
+        if [ "${FAIL_ON_ERROR}" = true ]; then
+            echo "FAIL_ON_ERROR is set, aborting."
+            exit 1
+        fi
+        ;;
+esac
 FAILED_FILES=""
 
 # POST one transaction file and check the response. Neo4j returns HTTP 200 even when
