@@ -1,4 +1,10 @@
-FROM virtualflybrain/docker-vfb-neo4j:enterprise
+# syntax=docker/dockerfile:1
+
+# This step only POSTs the generated Cypher transactions to the obask-kb Neo4j server
+# over HTTP, so it needs a shell and curl. It used to be built on
+# virtualflybrain/docker-vfb-neo4j:enterprise, a whole Neo4j server image that never ran here.
+ARG BASE_IMAGE=alpine:3.23
+FROM ${BASE_IMAGE}
 
 # from compose args
 ARG CONF_REPO
@@ -11,16 +17,11 @@ ENV CONF_DIR=${CONF_BASE}/config/update-prod
 VOLUME /input
 ENV CSV_IMPORT_TRANSACTIONS=/input/dumps/csv_imports/transactions
 
-RUN mkdir -p /opt/OBASK/backup
+RUN apk add --no-cache curl
 
-RUN apk update && apk add tar gzip curl wget git
+RUN mkdir -p $CONF_BASE
 
-RUN mkdir $CONF_BASE
+COPY --chmod=755 process.sh /opt/VFB/
+COPY import_ontology_transaction.neo4j /opt/VFB/
 
-COPY process.sh /opt/OBASK/
-COPY import_ontology_transaction.neo4j /opt/OBASK/
-# COPY pdb_set_indices.neo4j /opt/OBASK/
-
-RUN chmod +x /opt/OBASK/process.sh
-
-ENTRYPOINT ["/opt/OBASK/process.sh"]
+ENTRYPOINT ["/opt/VFB/process.sh"]
